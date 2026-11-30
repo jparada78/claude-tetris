@@ -56,6 +56,17 @@ jobs:
 
             Formato del comentario (en español, en Markdown):
 
+            El comentario debe estar escrito en GitHub Flavored Markdown (GFM) válido, para que GitHub
+            lo renderice correctamente:
+            - Usa encabezados con `##`/`###`, listas con `-` o `1.` y negritas con `**texto**`.
+            - Pon el código, rutas y nombres de funciones entre comillas invertidas (`game.js:123`, `init()`),
+              y los fragmentos de varias líneas en bloques de código con lenguaje (```js ... ```).
+            - Usa listas de tareas `- [ ]` para los criterios de aceptación.
+            - Deja una línea en blanco entre bloques (encabezados, párrafos, listas y bloques de código).
+            - Para que **Tipo**, **Etiquetas aplicadas** y **Complejidad estimada** salgan en líneas
+              separadas, termina cada una con dos espacios o escríbelas como lista.
+            - No envuelvas el comentario entero en un bloque de código ni escapes los caracteres de Markdown.
+
             <!-- claude-issue-triage -->
             ## 🔍 Diagnóstico automático
 
