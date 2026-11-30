@@ -1,0 +1,88 @@
+name: Claude Issue Triage
+
+on:
+  issues:
+    types: [opened, edited]
+
+# Si el issue se edita varias veces seguidas, solo cuenta el análisis más reciente.
+concurrency:
+  group: claude-issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    # "edited" solo se dispara cuando cambian el título o la descripción del issue.
+    # Se ignoran las ediciones hechas por bots para evitar bucles.
+    if: github.event.issue.pull_request == null && !endsWith(github.actor, '[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Triage issue with Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            Eres el encargado de clasificar los issues del repositorio ${{ github.repository }}.
+            Tienes que analizar el issue #${{ github.event.issue.number }} (evento: ${{ github.event.action }}).
+
+            Contexto: es un Tetris en JavaScript puro sobre un Canvas de HTML5 (index.html, style.css, game.js).
+            Lee CLAUDE.md antes de nada para entender la arquitectura.
+
+            Pasos:
+            1. Lee el issue con `gh issue view ${{ github.event.issue.number }} --json title,body,labels,comments`.
+            2. Obtén las etiquetas que existen con `gh label list --limit 100`.
+            3. Revisa el código del repositorio (Read, Grep, Glob) para localizar las partes afectadas.
+               No modifiques ningún archivo.
+            4. Aplica las etiquetas adecuadas con
+               `gh issue edit ${{ github.event.issue.number }} --add-label "a,b"`.
+               - Usa SOLO etiquetas que ya existan; no crees etiquetas nuevas.
+               - Si el issue se editó, quita con `--remove-label` las que ya no correspondan.
+               - Si falta información para entender el problema, añade "question".
+            5. Publica (o actualiza) el diagnóstico como comentario. Escribe el texto en un archivo
+               temporal y ejecuta:
+               `gh issue comment ${{ github.event.issue.number }} --edit-last --create-if-none --body-file <archivo>`
+               Así, cuando se edita el issue, se actualiza el mismo comentario en lugar de crear otro.
+
+            Formato del comentario (en español, en Markdown):
+
+            <!-- claude-issue-triage -->
+            ## 🔍 Diagnóstico automático
+
+            **Tipo:** bug / mejora / documentación / pregunta / otro
+            **Etiquetas aplicadas:** ...
+            **Complejidad estimada:** baja / media / alta
+
+            ### Resumen
+            Qué pide o reporta el issue, en 2-3 frases.
+
+            ### Análisis técnico
+            - Archivos y funciones afectados, con referencias del tipo `game.js:123` y el nombre de la función.
+            - Causa probable (si es un bug) o qué partes del código hay que tocar (si es una mejora).
+            - Estado global o constantes acopladas que intervienen (por ejemplo, lo que se reinicia en `init()`,
+              `PIECES`/`COLORS` o el tamaño del canvas).
+
+            ### Propuesta de solución
+            Pasos concretos para implementarla, en orden. No escribas el parche completo; basta con
+            una guía clara para el desarrollador.
+
+            ### Criterios de aceptación
+            Lista de comprobaciones para verificar en el navegador que el problema quedó resuelto.
+
+            ### Riesgos / dudas abiertas
+            Efectos secundarios posibles e información que falte en el issue.
+
+            Sé concreto y basa el análisis en el código real; no inventes funciones ni archivos.
+            Si el issue es spam o no tiene relación con el proyecto, aplica "invalid" y explícalo brevemente.
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh label list:*)"
